@@ -185,7 +185,7 @@ export default function App() {
       const errorMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: 'Sorry, I encountered an error answering your question.',
+        content: error.response?.data?.error || error.response?.data?.message || 'Sorry, I encountered an error answering your question.',
       };
       setMessages((current) => [...current, errorMessage]);
     }
