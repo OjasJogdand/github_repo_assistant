@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+storage/repos/
+dist/
+build/
+coverage/
+logs/
+*.log
+.problems
+problems.md
+.DS_Store
