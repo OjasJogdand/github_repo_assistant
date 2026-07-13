@@ -11,7 +11,6 @@ export function createQdrantClient() {
 // Make sure the Qdrant collection exists before using it
 export async function ensureCollection() {
   const client = createQdrantClient();
-
   try {
     await client.getCollection(qdrantCollection);
     return client;
@@ -20,6 +19,26 @@ export async function ensureCollection() {
       vectors: { size: 768, distance: 'Cosine' },
     });
     return client;
+  }
+}
+
+// Initialize Qdrant and create required payload indexes for filtering
+export async function initQdrant() {
+  const client = await ensureCollection();
+  
+  const fieldsToIndex = ['repositoryId', 'repositoryName', 'filePath', 'fileName', 'language', 'chunkType'];
+  
+  for (const field of fieldsToIndex) {
+    try {
+      await client.createPayloadIndex(qdrantCollection, {
+        field_name: field,
+        field_schema: 'keyword',
+        wait: true
+      });
+      console.log(`Qdrant index ensured for field: ${field}`);
+    } catch (error) {
+      // Ignore if index already exists (Qdrant throws 400 Bad Request)
+    }
   }
 }
 
@@ -61,23 +80,28 @@ export async function createRepositoryChunks(repositoryId, chunks) {
 
 // Search Qdrant for chunks that match the user's question
 export async function searchChunksForQuestion(repositoryId, question) {
-  const client = await ensureCollection();
-  const queryVector = await embedText(question);
+  try {
+    const client = await ensureCollection();
+    const queryVector = await embedText(question);
 
-  const response = await client.search(qdrantCollection, {
-    vector: queryVector,
-    limit: 5,
-    with_payload: true,
-    filter: {
-      must: [{ key: 'repositoryId', match: { value: repositoryId } }],
-    },
-  });
+    const response = await client.search(qdrantCollection, {
+      vector: queryVector,
+      limit: 5,
+      with_payload: true,
+      filter: {
+        must: [{ key: 'repositoryId', match: { value: repositoryId } }],
+      },
+    });
 
-  if (response.length > 0) {
-    console.log('DEBUG: metadata of the top retrieved chunk =', JSON.stringify({ ...response[0].payload, content: '[TRUNCATED]' }));
+    if (response.length > 0) {
+      console.log('DEBUG: metadata of the top retrieved chunk =', JSON.stringify({ ...response[0].payload, content: '[TRUNCATED]' }));
+    }
+
+    return response.map((point) => point.payload);
+  } catch (error) {
+    console.error('Qdrant Search Error:', error);
+    throw new Error(`Qdrant search failed: ${error.message || 'Unknown database error'}`);
   }
-
-  return response.map((point) => point.payload);
 }
 
 // Delete all chunks for a specific repository
