@@ -13,7 +13,7 @@ const initialMessages = [
   },
 ];
 
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = `${import.meta.env.VITE_API_URL}/api`;
 
 // Main application component
 export default function App() {
@@ -73,10 +73,10 @@ export default function App() {
     try {
       const response = await axios.post(`${API_BASE}/login`, { email, password });
       const { token } = response.data;
-      
+
       localStorage.setItem('token', token);
       axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      
+
       setIsAuthenticated(true);
       setScreen('chat');
       return { ok: true };
@@ -102,10 +102,10 @@ export default function App() {
     try {
       const chatResponse = await axios.get(`${API_BASE}/chats/${selectedChatId}`);
       const chat = chatResponse.data;
-      
+
       setChatId(selectedChatId);
       setRepositoryLink(chat.repository?.githubUrl || '');
-      
+
       if (chat.messages && chat.messages.length > 0) {
         setMessages(chat.messages.map(m => ({
           id: m.id,
@@ -140,7 +140,7 @@ export default function App() {
   const handleDeleteRepository = async (repoIdToDelete) => {
     try {
       await axios.delete(`${API_BASE}/repositories/${repoIdToDelete}`);
-      
+
       // If the currently active chat belongs to this repo, clear the view
       const deletedRepoChats = chats.filter(c => c.repository?.id === repoIdToDelete).map(c => c.id);
       if (deletedRepoChats.includes(chatId)) {
@@ -172,13 +172,13 @@ export default function App() {
 
     try {
       const response = await axios.post(`${API_BASE}/chats/${chatId}/messages`, { message: trimmedText });
-      
+
       const assistantMessage = {
         id: response.data.message.id,
         role: 'assistant',
         content: response.data.answer,
       };
-      
+
       setMessages((current) => [...current, assistantMessage]);
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -195,22 +195,22 @@ export default function App() {
   const handleRepositorySubmit = async (link) => {
     const url = link.trim();
     setRepositoryLink(url);
-    
+
     try {
       // 1. Index the repository
       const repoResponse = await axios.post(`${API_BASE}/repositories/index`, { githubUrl: url });
       const repositoryId = repoResponse.data.id;
-      
+
       // 2. Create a new chat for this repository
       const chatResponse = await axios.post(`${API_BASE}/chats`, { repositoryId, title: `Chat for ${url}` });
       setChatId(chatResponse.data.id);
-      
+
       // 3. Clear messages except welcome
       setMessages(initialMessages);
-      
+
       // 4. Refresh chat history sidebar
       fetchChats();
-      
+
     } catch (error) {
       console.error('Failed to submit repository:', error);
       alert('Failed to index repository or create chat.');
