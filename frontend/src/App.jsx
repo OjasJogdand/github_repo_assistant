@@ -13,7 +13,7 @@ const initialMessages = [
   },
 ];
 
-const API_BASE = `${import.meta.env.VITE_API_URL}/api`;
+const API_BASE = `${import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api`;
 
 // Main application component
 export default function App() {
@@ -26,7 +26,12 @@ export default function App() {
   const messagesEndRef = useRef(null);
 
   const visibleMessages = useMemo(() => messages, [messages]);
-  const activeRepositoryId = useMemo(() => chats.find(c => c.id === chatId)?.repository?.id, [chats, chatId]);
+  const activeRepositoryId = useMemo(() => {
+    if (Array.isArray(chats)) {
+      return chats.find(c => c.id === chatId)?.repository?.id;
+    }
+    return null;
+  }, [chats, chatId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -82,6 +87,27 @@ export default function App() {
       return { ok: true };
     } catch (error) {
       return { ok: false, message: error.response?.data?.message || 'Login failed.' };
+    }
+  };
+
+  // Handle user signup and store the JWT
+  const handleSignup = async ({ email, password }) => {
+    if (!email || !password) {
+      return { ok: false, message: 'Enter your email and password.' };
+    }
+
+    try {
+      const response = await axios.post(`${API_BASE}/signup`, { email, password });
+      const { token } = response.data;
+
+      localStorage.setItem('token', token);
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
+      setIsAuthenticated(true);
+      setScreen('chat');
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: error.response?.data?.message || 'Signup failed.' };
     }
   };
 
@@ -220,7 +246,7 @@ export default function App() {
   return (
     <div className="app-shell">
       {screen === 'landing' && <HeroSection onGetStarted={handleStart} />}
-      {screen === 'login' && <LoginPanel onLogin={handleLogin} />}
+      {screen === 'login' && <LoginPanel onLogin={handleLogin} onSignup={handleSignup} />}
       {screen === 'chat' && isAuthenticated && (
         <ChatInterface
           messages={visibleMessages}
